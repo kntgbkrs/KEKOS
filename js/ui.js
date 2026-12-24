@@ -153,42 +153,47 @@ function garisMini(nilai) {
   const x = i => 8 + i * (224 / Math.max(1, nilai.length - 1)), a = Math.min(...nilai), b = Math.max(...nilai), y = n => (a === b ? 32 : 52 - (n - a) / (b - a) * 40);
   return `<svg class="garis-mini" viewBox="0 0 240 64" role="img" aria-label="Hunian ${nilai.join('%, ')}%"><polyline points="${nilai.map((n, i) => x(i) + ',' + y(n)).join(' ')}"/>${nilai.map((n, i) => `<circle cx="${x(i)}" cy="${y(n)}" r="4" class="${i === nilai.length - 1 ? 'kini' : ''}"/>`).join('')}</svg>`;
 }
-/** Jarak garis bantu yang bulat, supaya 4 garis cukup untuk nilai tertinggi. */
-const langkah = m => { const p = 10 ** Math.floor(Math.log10(m / 4 || 1)); return [1, 2, 2.5, 3, 4, 5, 10].map(x => x * p).find(x => x * 4 >= m); };
-const singkat = n => (n >= 1e6 || n <= -1e6 ? (n / 1e6).toLocaleString('id') + ' jt' : n ? (n / 1e3).toLocaleString('id') + ' rb' : '0');
-
 /** Titik grafik: satu bulan (2026-12) atau satu hari (2026-12-24). */
 const harian = p => p.length > 7, namaTitik = p => (harian(p) ? tgl(p) : periode(p)), labelTitik = p => (harian(p) ? `${Number(p.slice(8))} ${BLN[p.slice(5, 7) - 1]}` : BLN[p.slice(5) - 1]);
-const jarakLabel = (data, lebar) => Math.max(1, Math.ceil((data.length && harian(data[0].p) ? 54 : 32) / lebar));
+const jarakLabel = (data, lebar) => Math.max(1, Math.ceil((data.length && harian(data[0].p) ? 54 : 26) / lebar));
 
+/**
+ * Grafik kartu terbuka: satu kapsul tiap bulan atau hari, yang dipilih membuka menjadi kartu berisi angkanya.
+ * Tiap jenis mengembalikan titik { p, nama, besar, ket, baris, isi, rugi, ada }; tinggi di `isi` dalam persen dari kapsul penuh.
+ */
+const kapsul = (kelas, persen) => (persen > 0 ? `<i class="${kelas}" style="--t:${persen}%"></i>` : '');
 const GRAFIK = {
-  /** Batang masuk & keluar, garis untung. */
-  untungRugi(el, W) {
-    const p = JSON.parse(el.dataset.isi), H = 260, kiri = 52, bawah = 28, atas = 12, d = D();
-    const data = p.map(x => (x.p ? x : { p: x, m: d.masuk[x] || 0, k: d.keluar[x] || 0 }));
-    const st = langkah(Math.max(1, ...data.flatMap(x => [x.m, x.k]))), maks = st * 4, min = Math.min(0, ...data.map(x => x.m - x.k)), dasar = min < 0 ? -Math.ceil(-min / st) * st : 0;
-    const y = n => atas + (maks - n) / (maks - dasar) * (H - atas - bawah), lb = (W - kiri) / data.length, bw = Math.min(16, lb * 0.28), tiap = jarakLabel(data, lb);
-    let g = ''; for (let n = dasar; n <= maks; n += st) g += `<line class="kisi" x1="${kiri}" x2="${W}" y1="${y(n)}" y2="${y(n)}"/><text x="${kiri - 8}" y="${y(n) + 4}" text-anchor="end">${singkat(n)}</text>`;
-    const tengah = i => kiri + lb * (i + 0.5), bt = (x, n, w) => (n > 0 ? `<rect x="${x}" y="${y(n)}" width="${bw}" height="${Math.max(1, y(0) - y(n))}" rx="${Math.min(4, bw / 2)}" fill="${w}"/>` : '');
-    g += data.map((x, i) => `<g tabindex="0" role="img" aria-label="${namaTitik(x.p)}: pemasukan ${rp(x.m)}, pengeluaran ${rp(x.k)}, untung ${rp(x.m - x.k)}" data-tt="${esc(`<b>${namaTitik(x.p)}</b><span>Pemasukan ${rp(x.m)}</span><span class="k">Pengeluaran ${rp(x.k)}</span><span class="u">Untung ${rp(x.m - x.k)}</span>`)}"><rect class="sentuh" x="${kiri + lb * i}" y="0" width="${lb}" height="${H - bawah}"/>${bt(tengah(i) - bw - 2, x.m, '#D9480F')}${bt(tengah(i) + 2, x.k, '#F4A300')}${i % tiap ? '' : `<text x="${tengah(i)}" y="${H - 6}" text-anchor="middle">${labelTitik(x.p)}</text>`}</g>`).join('');
-    g += `<polyline class="untung" points="${data.map((x, i) => tengah(i) + ',' + y(x.m - x.k)).join(' ')}"/>` + data.map((x, i) => `<circle class="untung" cx="${tengah(i)}" cy="${y(x.m - x.k)}" r="3"/>`).join('');
-    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Grafik untung rugi">${g}</svg>`;
+  /** Kapsul oranye = pemasukan, krem di dalamnya = untung. Di HP krem menutup penuh, jadi oranye yang tersisa = pengeluaran. Rugi: bagian bergaris di atas oranye adalah pengeluaran yang tidak tertutup. */
+  untungRugi(isi) {
+    const d = D(), data = isi.map(x => (x.p ? x : { p: x, m: d.masuk[x] || 0, k: d.keluar[x] || 0 })), maks = Math.max(1, ...data.map(x => Math.max(x.m, x.k)));
+    return { kunci: [['masuk', 'Pemasukan'], ['untung', 'Untung'], ...(data.some(x => x.k > x.m) ? [['kurang', 'Rugi']] : [])], data: data.map(x => {
+      const u = x.m - x.k, rugi = u < 0;
+      return { p: x.p, nama: x.nama, besar: rpBesar(Math.abs(u)), ket: rugi ? 'rugi' : 'untung', baris: [['Pemasukan', rp(x.m)], ['Pengeluaran', rp(x.k)]], rugi, ada: x.m || x.k,
+        isi: (rugi ? kapsul('kurang', x.k / maks * 100) : '') + kapsul('masuk', x.m / maks * 100) + kapsul('untung', u / maks * 100) };
+    }) };
   },
-  hunian(el, W) {
-    const p = JSON.parse(el.dataset.isi), H = 230, kiri = 48, bawah = 28, atas = 12, data = p.map(x => (x.p ? x : { p: x, ...hunian(x) }));
-    const y = n => atas + (100 - n) / 100 * (H - atas - bawah), lb = (W - kiri) / data.length, x = i => kiri + lb * (i + 0.5), tiap = jarakLabel(data, lb);
-    let g = [0, 25, 50, 75, 100].map(n => `<line class="kisi" x1="${kiri}" x2="${W}" y1="${y(n)}" y2="${y(n)}"/><text x="${kiri - 8}" y="${y(n) + 4}" text-anchor="end">${n}%</text>`).join('');
-    g += `<polyline class="hunian" points="${data.map((d, i) => x(i) + ',' + y(d.persen)).join(' ')}"/>`;
-    g += data.map((d, i) => `<g tabindex="0" role="img" aria-label="${namaTitik(d.p)}: ${d.persen}%" data-tt="${esc(`<b>${namaTitik(d.p)}</b><span>${d.persen}% · ${d.terisi} dari ${d.total} kamar</span>`)}"><rect class="sentuh" x="${kiri + lb * i}" y="0" width="${lb}" height="${H - bawah}"/><circle class="hunian" cx="${x(i)}" cy="${y(d.persen)}" r="5"/>${i % tiap ? '' : `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${labelTitik(d.p)}</text>`}</g>`).join('');
-    return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Grafik hunian kamar">${g}</svg>`;
-  }
+  /** Kapsul penuh = semua kamar, bagian oranye = yang terisi. */
+  hunian: isi => ({ kunci: [['masuk', 'Terisi'], ['sisa-kamar', 'Tidak terisi']], data: isi.map(x => ({ p: x.p, nama: x.nama, besar: x.persen + '%', ket: 'terisi', baris: [['Terisi', x.terisi + ' kamar'], ['Tidak terisi', Math.max(0, x.total - x.terisi) + ' kamar']], ada: true, isi: kapsul('masuk', x.total ? Math.min(100, x.terisi / x.total * 100) : 0) })) })
 };
 const grafik = (nama, isi) => `<div class="grafik" data-grafik="${nama}" data-isi='${JSON.stringify(isi)}'></div>`;
-function pasangGrafik() { document.querySelectorAll('[data-grafik]').forEach(el => { const w = Math.floor(el.clientWidth); if (w > 0) el.innerHTML = GRAFIK[el.dataset.grafik](el, w); }); }
-function tipGrafik(g) {
-  document.querySelector('.tt')?.remove();
-  if (!g) return;
-  const el = g.closest('.grafik'), t = document.createElement('div'); t.className = 'tt'; t.innerHTML = g.dataset.tt; el.append(t);
-  const r = g.getBoundingClientRect(), e = el.getBoundingClientRect();
-  t.style.left = Math.max(0, Math.min(e.width - t.offsetWidth, r.left - e.left + r.width / 2 - t.offsetWidth / 2)) + 'px';
+function pasangGrafik() {
+  document.querySelectorAll('[data-grafik]').forEach(el => {
+    const W = Math.floor(el.clientWidth); if (W <= 0) return;
+    const { kunci, data } = GRAFIK[el.dataset.grafik](JSON.parse(el.dataset.isi)), n = data.length, hp = W < 600, sela = hp ? 3 : 8, kartu = 330;
+    const dalam = (W - kartu) / Math.max(1, n - 1) - sela, atas = hp || dalam < 12, lebar = atas ? W / n - sela : dalam, tiap = jarakLabel(data, lebar + sela);   // HP atau terlalu sempit: angkanya di atas, batangnya memakai seluruh lebar
+    el.innerHTML = `${atas ? '<div class="kartu-atas"></div>' : ''}<div class="kapsul ${atas ? 'tanpa-kartu' : ''} ${lebar < 34 ? 'rapat' : ''}" style="--sela:${sela}px;--kartu:${kartu}px">${data.map((x, i) => {
+      const nama = x.nama || (harian(x.p) ? tgl(x.p) : periodePanjang(x.p));
+      return `<button type="button" class="titik ${x.rugi ? 'rugi' : ''}" aria-pressed="false" aria-label="${esc(`${nama}: ${x.besar.replace(/<[^>]+>/g, '')} ${x.ket}, ${x.baris.map(b => b.join(' ')).join(', ')}`)}" ${aksi('titik')}><span class="angka-titik"><span>${esc(nama)}</span><strong style="--huruf:${x.besar.replace(/<[^>]+>/g, '').length}">${x.besar}</strong><span>${x.ket}</span><span class="rinci-titik">${x.baris.map(([j, v]) => `<span><small>${j}</small><b>${v}</b></span>`).join('')}</span></span><span class="slot"><span class="tabung">${x.isi}</span>${i % tiap ? '' : `<small>${labelTitik(x.p)}</small>`}</span></button>`;
+    }).join('')}</div><p class="kunci">${kunci.map(([k, j]) => `<span><i class="${k}"></i>${atas && j === 'Pemasukan' ? 'Pengeluaran' : j}</span>`).join('')}</p>`;
+    const isian = data.findLastIndex(x => x.ada), tombolTitik = el.querySelectorAll('.titik');
+    pilihTitik(tombolTitik[el.dataset.pilih] || tombolTitik[isian < 0 ? n - 1 : isian]);
+  });
+}
+/** Buka satu titik menjadi kartu. Pilihan bertahan sampai titik lain ditekan. */
+function pilihTitik(g) {
+  if (!g || g.classList.contains('buka')) return;
+  const el = g.closest('.grafik'), lama = el.querySelector('.buka'), atas = el.querySelector('.kartu-atas');
+  if (lama) { lama.classList.remove('buka'); lama.setAttribute('aria-pressed', 'false'); }
+  g.classList.add('buka'); g.setAttribute('aria-pressed', 'true'); el.dataset.pilih = [...g.parentElement.children].indexOf(g);
+  if (atas) { atas.innerHTML = g.querySelector('.angka-titik').innerHTML; atas.classList.toggle('rugi', g.classList.contains('rugi')); }
 }
