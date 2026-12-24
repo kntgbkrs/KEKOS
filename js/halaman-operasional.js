@@ -95,31 +95,42 @@ HALAMAN.dashboard = () => {
     kosongnya: kosong('shield-check', 'Semua beres.', 'Tidak ada tagihan, sewa, atau tugas yang mendesak.', '', true)
   });
   const tugas = semuaTabel('Tugas').filter(g => g.id_staf === S.saya.id).sort(urutTugas);
-  const grafikUR = izin('laporan') ? `<section class="gelap-kartu"><header><div><h2>Untung Rugi 12 Bulan</h2><p>${periodePanjang(bulanMundur(12)[0])} – ${periodePanjang(kini)} · ${esc(namaKos())}</p></div>${legenda()}</header>${grafik('untungRugi', bulanMundur(12))}</section>` : '';
+  const grafikUR = izin('laporan') ? `<section class="gelap-kartu"><header><div><h2>Untung Rugi 12 Bulan</h2><p>${periodePanjang(bulanMundur(12)[0])} – ${periodePanjang(kini)} · ${esc(namaKos())}</p></div></header>${grafik('untungRugi', bulanMundur(12))}</section>` : '';
   return kepala('Dashboard', izin('laporan') ? `Ringkasan ${namaKos()} hari ini.` : `Operasional ${namaKos()} hari ini · ${tgl(d.hari)}.`, tombol('Sewa Baru', 'sewaBaru') + tombol('Catat Bayar', 'catatBayar', { jenis: 'utama', ikon: 'plus' }))
     + `<div class="stat-baris">${atas}</div>`
     + (izin('laporan') ? `<div class="chip-baris"><button type="button" class="chip" ${aksi('buka', { ke: 'tagihan' })}>${ikon('receipt', 18)}Tagihan Belum Lunas <b class="n">${belum.length}</b></button><button type="button" class="chip" ${aksi('buka', { ke: 'tagihan' })}>${ikon('circle-alert', 18)}Tunggakan <b class="n ${tunggak ? 'marun' : 'nol'}">${rp(tunggak)}</b></button></div>` : '')
     + (owner() ? belah : `<div class="dua-kolom">${belah}<section class="kartu tugas-saya"><header><div><h2>Tugas Saya</h2><p>${tugas.filter(g => g.status !== 'Selesai').length} belum selesai</p></div><span class="lingkar">${ikon('clipboard-check')}</span></header>${tugas.slice(0, 6).map(g => `<div class="tugas-kecil ${g.status === 'Selesai' ? 'beres' : ''}"><button type="button" class="centang" role="checkbox" aria-checked="${g.status === 'Selesai'}" aria-label="Tandai selesai: ${esc(g.judul)}" ${aksi('selesaiTugas', { id: g.id })}>${ikon('check', 16)}</button><div><b>${esc(g.judul)}</b><span>${pilTugas(g)} <small>${tgl(g.tenggat)}</small></span></div></div>`).join('') || '<p class="redup">Belum ada tugas.</p>'}</section></div>`)
     + grafikUR;
 };
-const legenda = () => '<div class="legenda"><span><i class="m"></i>Pemasukan</span><span><i class="k"></i>Pengeluaran</span><span><i class="u"></i>Untung</span></div>';
 AKSI.buka = ({ ke }) => { tutupModal(); location.hash = '#/' + ke; };
 
 // ---------- Kamar ----------
+/** Lebih dari ini, di HP kartunya diringkas menjadi 4 per baris dan rinciannya dibuka dengan sekali tekan. */
+const BANYAK_KAMAR = 30, IKON_KAMAR = { Terisi: 'check', Kosong: 'door-open', Perbaikan: 'clock', Nonaktif: 'lock' };
 HALAMAN.kamar = () => {
   const d = D(), u = ui('kamar', { tab: 'Semua' }), n = s => d.kamar.filter(k => k.st === s).length;
   const hasil = d.kamar.filter(k => (u.tab === 'Semua' || k.st === u.tab) && cocok(u.cari, k.nomor, k.tipe, k.sewa?.penghuni.nama || ''));
   const banyakKos = d.dlm.size > 1;
   return kepala('Kamar', `${d.kamar.length} kamar di ${namaKos()} · status dihitung otomatis dari sewa aktif.`, tombol('Tambah Banyak', 'kamarBanyak') + tombol('Tambah Kamar', 'kamar', { jenis: 'utama', ikon: 'plus' }))
     + `<div class="alat">${tab('kamar', u.tab, ['Semua', 'Terisi', 'Kosong', 'Perbaikan', 'Nonaktif'].map(s => [s, s, s === 'Semua' ? d.kamar.length : n(s)]))}${cari('cari-kamar', u.cari, 'Cari nomor atau penghuni')}</div>`
-    + (hasil.length ? `<div class="grid-kamar">${hasil.map(k => `<article class="kartu kamar ${k.st === 'Kosong' ? 'siap' : ''}">
-      <header><button type="button" class="nomor" ${aksi('kamar', { id: k.id })} aria-label="Ubah kamar ${esc(k.nomor)}">${esc(k.nomor)}</button>${pil(k.st)}</header>
-      <p class="tipe">${esc(k.tipe)}${banyakKos ? ' · ' + esc(S.tampil.Properti.get(k.id_properti).nama) : ''}</p><p class="harga"><small>Rp</small><b>${ribu(k.sewa ? k.sewa.harga : k.harga)}</b><small>/bln</small></p>
-      ${k.st === 'Terisi' ? `<button type="button" class="kamar-kaki" ${aksi('buka', { ke: 'penghuni/' + k.sewa.penghuni.id })}>${avatar(k.sewa.penghuni.nama, 'kecil')}<span>${esc(k.sewa.penghuni.nama)}</span></button>`
-      : k.st === 'Kosong' ? (k.menunggu ? `<div class="kamar-kaki">${ikon('calendar-clock', 18)}<span>Terisi mulai ${tgl(k.menunggu.mulai)}</span></div>` : tombol('Sewakan', 'sewaBaru', { data: { kamar: k.id }, jenis: 'utama penuh' }))
-        : `<div class="kamar-kaki">${ikon(k.st === 'Perbaikan' ? 'wrench' : 'lock', 18)}<span>${k.st === 'Perbaikan' ? 'Sedang diperbaiki' : 'Tidak dipakai'}</span></div>`}</article>`).join('')}</div>`
+    + (hasil.length ? `<div class="grid-kamar ${hasil.length > BANYAK_KAMAR ? 'padat' : ''}">${hasil.map(k => {
+      const siap = k.st === 'Kosong' && !k.menunggu, kaki = (i, teks) => `<div class="kamar-kaki" data-st="${k.st}">${ikon(i, 18)}<span>${teks}</span></div>`;
+      return `<article class="kamar ${siap ? 'siap' : { Perbaikan: 'rusak', Nonaktif: 'mati' }[k.st] || ''}"><span class="takik-kamar"><span class="pil ${PIL[k.st][0]} st-${k.st.toLowerCase()}">${ikon(IKON_KAMAR[k.st], 14)}<span>${k.st}</span></span></span>
+      <button type="button" class="nomor ${k.nomor.length > 4 ? 'panjang' : ''}" style="--huruf:${k.nomor.length}" ${aksi('ketukKamar', { id: k.id })} aria-label="Kamar ${esc(k.nomor)}, ${k.st}">${esc(k.nomor)}</button>
+      <p class="tipe ${banyakKos ? 'ada-kos' : ''}"><span class="lebar-saja">${esc(k.tipe)}${banyakKos ? ' · ' : ''}</span>${banyakKos ? esc(S.tampil.Properti.get(k.id_properti).nama) : ''}</p><p class="harga"><b>${rp(k.sewa ? k.sewa.harga : k.harga)}</b><span class="lebar-saja"> / bln</span></p>
+      ${k.st === 'Terisi' ? `<button type="button" class="kamar-kaki" ${aksi('buka', { ke: 'penghuni/' + k.sewa.penghuni.id })}>${avatar(k.sewa.penghuni.nama, 'kecil')}<span>${esc(k.sewa.penghuni.nama)}</span>${ikon('arrow-up-right', 18)}</button>`
+      : siap ? `<button type="button" class="kamar-kaki" data-st="${k.st}" ${aksi('sewaBaru', { kamar: k.id })}><span>Sewakan</span>${ikon('arrow-right', 18)}</button>`
+        : k.st === 'Kosong' ? kaki('calendar-clock', 'Terisi mulai ' + tgl(k.menunggu.mulai)) : k.st === 'Perbaikan' ? kaki('wrench', 'Sedang diperbaiki') : kaki('lock', 'Tidak dipakai')}</article>`;
+    }).join('')}</div>`
       : d.kamar.length ? `<div class="kartu">${kosong('search', 'Kamar tidak ditemukan.', 'Coba kata kunci atau filter lain.')}</div>`
         : `<div class="kartu">${kosong('bed-double', 'Belum ada kamar.', 'Tambah kamar pertama, atau buat banyak sekaligus.', tombol('Tambah Kamar', 'kamar', { jenis: 'utama', ikon: 'plus' }))}</div>`);
+};
+/** Kartu ringkas tidak memuat harga dan tombol, jadi ditampilkan di lembar. Kartu biasa langsung ke Ubah Kamar. */
+AKSI.ketukKamar = ({ id }, el) => {
+  if (!layarKecil() || !el.closest('.padat')) return AKSI.kamar({ id });
+  const k = D().kamar.find(x => x.id === id), siap = k.st === 'Kosong' && !k.menunggu, r = (l, v) => `<div><small>${l}</small><b>${v}</b></div>`;
+  modal('Kamar ' + k.nomor, `<div class="ringkas">${r('Status', pil(k.st))}${r('Harga per Bulan', rp(k.sewa ? k.sewa.harga : k.harga))}${r('Tipe', esc(k.tipe))}${k.sewa ? r('Penghuni', esc(k.sewa.penghuni.nama)) : k.menunggu ? r('Terisi mulai', tgl(k.menunggu.mulai)) : ''}${D().dlm.size > 1 ? r('Kos', esc(S.tampil.Properti.get(k.id_properti).nama)) : ''}</div>
+    <div class="kaki">${tombol('Ubah Kamar', 'kamar', { data: { id }, jenis: siap || k.sewa ? '' : 'utama' })}${k.sewa ? tombol('Lihat Penghuni', 'buka', { data: { ke: 'penghuni/' + k.sewa.penghuni.id }, jenis: 'utama' }) : siap ? tombol('Sewakan', 'sewaBaru', { data: { kamar: id }, jenis: 'utama' }) : ''}</div>`, { lebar: 460 });
 };
 /** Kamar dan pengeluaran selalu milik satu kos. */
 const adaKos = () => { if (D().dlm.size) return true; toast('Tambah properti yang aktif dulu.', 'gagal', owner() ? ['Tambah', () => AKSI.properti({})] : undefined); return false; };

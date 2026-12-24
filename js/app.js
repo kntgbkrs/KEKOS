@@ -124,8 +124,8 @@ document.addEventListener('keydown', e => {
   if (m && /^Arrow(Up|Down)$/.test(e.key)) { e.preventDefault(); const b = [...m.querySelectorAll('button:not(:disabled)')], i = b.indexOf(document.activeElement); b[(i + (e.key === 'ArrowDown' ? 1 : -1) + b.length) % b.length].focus(); }
   if (e.target.getAttribute?.('role') === 'tab' && /^Arrow(Left|Right)$/.test(e.key)) { const b = [...e.target.parentElement.children], n = b[(b.indexOf(e.target) + (e.key === 'ArrowRight' ? 1 : -1) + b.length) % b.length], id = n.id; n.click(); document.getElementById(id)?.focus(); }
 });
-document.addEventListener('pointerover', e => tipGrafik(e.target.closest?.('[data-tt]')));
-document.addEventListener('focusin', e => { const g = e.target.closest?.('[data-tt]'); if (g) tipGrafik(g); });
+AKSI.titik = (_, el) => pilihTitik(el);
+document.addEventListener('focusin', e => { if (e.target.matches('.titik:focus-visible')) pilihTitik(e.target); });   // keyboard
 elModal().addEventListener('cancel', e => { e.preventDefault(); tutupModal(); });
 addEventListener('hashchange', () => { tutupMenu(); tutupModal(); if (S.token && S.tampil) gambar(); });
 let _jamUkur; addEventListener('resize', () => { tutupMenu(); clearTimeout(_jamUkur); _jamUkur = setTimeout(pasangGrafik, 120); });
