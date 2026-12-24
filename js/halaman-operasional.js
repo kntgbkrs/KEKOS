@@ -95,7 +95,7 @@ HALAMAN.dashboard = () => {
     kosongnya: kosong('shield-check', 'Semua beres.', 'Tidak ada tagihan, sewa, atau tugas yang mendesak.', '', true)
   });
   const tugas = semuaTabel('Tugas').filter(g => g.id_staf === S.saya.id).sort(urutTugas);
-  const grafikUR = izin('laporan') ? `<section class="gelap-kartu"><header><div><h2>Untung Rugi 12 Bulan</h2><p>${periodePanjang(bulanMundur(12)[0])} – ${periodePanjang(kini)} · ${esc(namaKos())}</p></div></header>${grafik('untungRugi', bulanMundur(12))}</section>` : '';
+  const grafikUR = izin('laporan') ? `<section class="gelap-kartu"><header><div><h2>Keuangan 12 Bulan</h2><p>${periodePanjang(bulanMundur(12)[0])} – ${periodePanjang(kini)} · ${esc(namaKos())}</p></div></header>${grafik('untungRugi', bulanMundur(12))}</section>` : '';
   return kepala('Dashboard', izin('laporan') ? `Ringkasan ${namaKos()} hari ini.` : `Operasional ${namaKos()} hari ini · ${tgl(d.hari)}.`, tombol('Sewa Baru', 'sewaBaru') + tombol('Catat Bayar', 'catatBayar', { jenis: 'utama', ikon: 'plus' }))
     + `<div class="stat-baris">${atas}</div>`
     + (izin('laporan') ? `<div class="chip-baris"><button type="button" class="chip" ${aksi('buka', { ke: 'tagihan' })}>${ikon('receipt', 18)}Tagihan Belum Lunas <b class="n">${belum.length}</b></button><button type="button" class="chip" ${aksi('buka', { ke: 'tagihan' })}>${ikon('circle-alert', 18)}Tunggakan <b class="n ${tunggak ? 'marun' : 'nol'}">${rp(tunggak)}</b></button></div>` : '')
